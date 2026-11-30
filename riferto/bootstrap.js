@@ -1,4 +1,4 @@
-const APP_VERSION='0.13.15';
+const APP_VERSION='0.13.16';
 const DB_NAME='riferto-db';
 const DB_VERSION=1;
 const UPDATE_SOURCE_KEY='riferto-update-source-url';
@@ -62,7 +62,6 @@ function updateCard(){return $('#settingsUpdateAvailable')}
 function showSettingsUpdate(version){ensureNavBadge()?.classList.remove('hidden');const card=updateCard();if(card){card.classList.remove('hidden');$('#settingsUpdateVersion').textContent=`v${version}`;$('#settingsCurrentVersion').textContent=`v${APP_VERSION}`;$('#settingsUpdateNowBtn').textContent=`Aggiorna a v${version}`}}
 function clearUpdateUi(){settingsButton()?.querySelector('.nav-notification')?.classList.add('hidden');updateCard()?.classList.add('hidden')}
 async function checkForUpdates({showIfCurrent=false}={}){try{const data=await fetchPublishedVersion();if(isNewerVersion(data.version,APP_VERSION)){showSettingsUpdate(data.version);return data.version}clearUpdateUi();if(showIfCurrent)alert(`Riferto v${APP_VERSION} è già aggiornato.`);return null}catch(error){console.warn('Version check failed',error);if(showIfCurrent)alert('Non riesco a verificare la versione pubblicata. Controlla la connessione o l’URL sorgente nelle Impostazioni.');return null}}
-async function clearRifertoCaches(){if(!('caches'in window))return;const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('riferto-')).map(k=>caches.delete(k)))}
 async function hardUpdate(targetVersion=null,button=null){
   const b=button||$('#forceUpdateBtn')||$('#settingsUpdateNowBtn');const old=b?.textContent||'';
   if(b){b.disabled=true;b.textContent='Verifica aggiornamento…'}
@@ -85,7 +84,7 @@ async function hardUpdate(targetVersion=null,button=null){
       const next=new URL(source);next.searchParams.set('release',target);next.searchParams.set('t',Date.now().toString());location.replace(next.toString());return;
     }
     if(b)b.textContent=`Installo v${target}…`;
-    await clearRifertoCaches();await installTargetServiceWorker(target);
+    await installTargetServiceWorker(target);
     if(b)b.textContent='Riavvio…';
     const u=new URL('./',location.href);u.searchParams.set('release',target);u.searchParams.set('t',Date.now().toString());location.replace(u.toString());
   }catch(error){console.error(error);if(b){b.disabled=false;b.textContent='Riprova aggiornamento'};alert(error?.message||'Aggiornamento non riuscito.')}

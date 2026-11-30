@@ -1,11 +1,26 @@
+import {canonicalize,readMeasurementSource} from './measurement-units.js';
+
 const reportsList=document.querySelector('#reportsList');
 let defaults=new Map();
 
-function numeric(v){const m=String(v||'').match(/[-+]?\d+(?:[.,]\d+)?/);if(!m)return null;const n=Number(m[0].replace(',','.'));return Number.isFinite(n)?n:null}
-function unitSpec(unit){const raw=String(unit||'').trim(),u=raw.replace(/µ/g,'u').replace(/μ/g,'u').replace(/\s+/g,'').replace(/¹²/g,'^12').replace(/⁹/g,'^9').replace(/⁶/g,'^6').replace(/³/g,'^3');const map={'g/L':['mass',1,'g/L'],'g/dL':['mass',10,'g/dL'],'mg/L':['mass',.001,'mg/L'],'mg/dL':['mass',.01,'mg/dL'],'ug/L':['mass',1e-6,'ug/L'],'ng/mL':['mass',1e-6,'ng/mL'],'10^9/L':['cell',1e9,'10*9/L'],'10^12/L':['cell',1e12,'10*12/L'],'10^3/uL':['cell',1e9,'10*3/uL'],'10^6/uL':['cell',1e12,'10*6/uL'],'%':['percent',1,'%'],'pg':['pg',1,'pg'],'fL':['fL',1,'fL'],'mmol/L':['mmol',1,'mmol/L'],'umol/L':['umol',1,'umol/L'],'mEq/L':['meq',1,'meq/L']};return map[u]||[u||'unknown',1,raw]}
-function convert(value,from,to){const s=unitSpec(from),t=unitSpec(to);return s[0]===t[0]?value*s[1]/t[1]:value}
-function rangeFrom(text){const range=String(text||'').split('·').slice(1).join('·').trim(),m=range.match(/([-+]?\d+(?:[.,]\d+)?)\s*[–—-]\s*([-+]?\d+(?:[.,]\d+)?)/);return m?[Number(m[1].replace(',','.')),Number(m[2].replace(',','.'))]:[null,null]}
-function apply(){for(const item of [...(reportsList?.querySelectorAll('.measurement-item')||[])]){if(item.dataset.canonicalValue)continue;const codeText=item.querySelector('.measurement-code')?.textContent||'',code=codeText.match(/LOINC\s+([^·\s]+)/i)?.[1];if(!code)continue;const raw=item.querySelector('.measurement-value')?.textContent?.trim()||'',value=numeric(raw);if(value===null)continue;const num=raw.match(/[-+]?\d+(?:[.,]\d+)?/),unit=num?raw.slice((num.index||0)+num[0].length).trim():'',target=defaults.get(code)||unit;item.dataset.canonicalValue=String(convert(value,unit,target));item.dataset.canonicalUnit=target;item.dataset.unitUcum=unitSpec(unit)[2];const [a,b]=rangeFrom(codeText);if(a!==null&&b!==null){item.dataset.canonicalMin=String(convert(a,unit,target));item.dataset.canonicalMax=String(convert(b,unit,target))}}}
+function apply(){
+  for(const item of reportsList?.querySelectorAll('.measurement-item')||[]){
+    // The report renderer already derives metadata for structured source fields.
+    if(item.dataset.sourceValue!==undefined)continue;
+    const {code,value,unit,range}=readMeasurementSource(item);
+    if(!code)continue;
+    const normalized=canonicalize(value,unit,defaults.get(code)||item.dataset.canonicalUnit,range);
+    if(normalized.canonicalValue===null)continue;
+    item.dataset.canonicalValue=String(normalized.canonicalValue);
+    item.dataset.canonicalUnit=normalized.canonicalUnit;
+    item.dataset.unitUcum=normalized.unitUcum;
+    item.dataset.canonicalMin=normalized.canonicalRangeMin??'';
+    item.dataset.canonicalMax=normalized.canonicalRangeMax??'';
+  }
+}
 
-fetch(`./loinc-common.json?t=${Date.now()}`,{cache:'no-store'}).then(r=>r.json()).then(items=>{defaults=new Map(items.map(x=>[x.code,x.canonicalUnit||x.commonUnits?.[0]||'']));apply()}).catch(()=>{});
+fetch('./loinc-common.json').then(r=>r.json()).then(items=>{
+  defaults=new Map(items.map(x=>[x.code,x.canonicalUnit||x.commonUnits?.[0]||'']));
+  apply();
+}).catch(()=>{});
 if(reportsList)new MutationObserver(()=>requestAnimationFrame(apply)).observe(reportsList,{childList:true,subtree:true});

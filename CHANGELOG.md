@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.13.16 — 2026-11-30
+
+- Keep measurements in incompatible units separate in charts, detail views and the matrix, without rewriting saved reports.
+- Cache the app shell during installation so the first launch after updating can work offline.
+
 ## v0.13.15 — 2026-11-21
 - L'integrazione Google Drive è etichettata beta; se fallisce l'inizializzazione non impedisce l'apertura dell'archivio.
 - Rimossi i riferimenti residui a PayPal nell'interfaccia generata, mantenendo solo Buy Me a Coffee.

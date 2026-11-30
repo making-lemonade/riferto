@@ -1,7 +1,18 @@
-const CACHE='riferto-v0.13.15';
-const STATIC=['./styles.css?v=0.13.15','./design-0133.css?v=0.13.15','./share.js?v=0.13.15','./drive-backup.js?v=0.13.15','./pin-guard.js?v=0.13.15','./ui-nav.js?v=0.13.15','./bootstrap.js?v=0.13.15','./setup-security.js?v=0.13.15','./app.js?v=0.13.15','./family-core.js?v=0.13.15','./responsive-family-ui.js?v=0.13.15','./settings-info-0131.js?v=0.13.15','./update-source-0134.js?v=0.13.15','./biometric.js?v=0.13.15','./credential-ui.js?v=0.13.15','./storage-backup.js?v=0.13.15','./backup-package-0132.js?v=0.13.15','./backup-mode-0132.js?v=0.13.15','./backup-guard.js?v=0.13.15','./loinc-search.js?v=0.13.15','./reports-search.js?v=0.13.15','./report-view-guard.js?v=0.13.15','./canonical-backfill.js?v=0.13.15','./trend.js?v=0.13.15','./trend-matrix-polish.js?v=0.13.15','./settings-accordion.js?v=0.13.15','./polish-0121.js?v=0.13.15','./report-polish-0122.js?v=0.13.15','./update-badge-ui.js?v=0.13.15','./manifest.webmanifest?v=0.13.15','./icon-riferto.svg?v=0.13.15','./assets/buymeacoffee.svg?v=0.13.15','./loinc-common.json','./changelog.html'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(STATIC)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('riferto-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+const VERSION='0.13.16';
+// Older app windows clear caches named riferto-* during an update.
+const CACHE=`riferto.pwa-v${VERSION}`;
+const STATIC=['./index.html','./measurement-units.js','./styles.css?v=0.13.16','./design-0133.css?v=0.13.16','./share.js?v=0.13.16','./drive-backup.js?v=0.13.16','./pin-guard.js?v=0.13.16','./ui-nav.js?v=0.13.16','./bootstrap.js?v=0.13.16','./setup-security.js?v=0.13.16','./app.js?v=0.13.16','./family-core.js?v=0.13.16','./responsive-family-ui.js?v=0.13.16','./settings-info-0131.js?v=0.13.16','./update-source-0134.js?v=0.13.16','./biometric.js?v=0.13.16','./credential-ui.js?v=0.13.16','./storage-backup.js?v=0.13.16','./backup-package-0132.js?v=0.13.16','./backup-mode-0132.js?v=0.13.16','./backup-guard.js?v=0.13.16','./loinc-search.js?v=0.13.16','./reports-search.js?v=0.13.16','./report-view-guard.js?v=0.13.16','./canonical-backfill.js?v=0.13.16','./trend.js?v=0.13.16','./trend-matrix-polish.js?v=0.13.16','./settings-accordion.js?v=0.13.16','./polish-0121.js?v=0.13.16','./report-polish-0122.js?v=0.13.16','./update-badge-ui.js?v=0.13.16','./manifest.webmanifest?v=0.13.16','./icon-riferto.svg?v=0.13.16','./assets/buymeacoffee.svg?v=0.13.16','./loinc-common.json','./changelog.html'];
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  const requests=STATIC.map(url=>new Request(new URL(url,self.registration.scope),{cache:'reload'}));
+  await cache.addAll(requests);
+  const shell=await cache.match('./index.html');
+  if(!shell || !(await shell.text()).includes(`./bootstrap.js?v=${VERSION}`)){
+    throw new Error('Riferto app shell version does not match the service worker');
+  }
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('riferto-')||k.startsWith('riferto.pwa-'))&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET')return;
   const req=event.request;
